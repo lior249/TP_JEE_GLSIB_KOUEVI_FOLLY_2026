@@ -9,6 +9,11 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+
 @RestController
 @RequestMapping("/api/comptes")
 @CrossOrigin("*")
@@ -58,5 +63,20 @@ public class CompteController {
     @GetMapping("/{id}/transactions")
     public List<Transaction> getHistorique(@PathVariable Long id) {
         return compteService.getHistorique(id);
+    }
+
+    // Télécharger le Relevé PDF
+    @GetMapping("/{numero}/releve")
+    public ResponseEntity<InputStreamResource> telechargerReleve(@PathVariable String numero) {
+        var pdf = compteService.generateRelevePdf(numero);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Content-Disposition", "inline; filename=releve_" + numero + ".pdf");
+
+        return ResponseEntity
+                .ok()
+                .headers(headers)
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(new InputStreamResource(pdf));
     }
 }

@@ -11,7 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+
+import com.lowagie.text.*;
+import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfWriter;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 
 @Service
 public class CompteService {
@@ -94,5 +99,54 @@ public class CompteService {
         t.setType(type);
         t.setDateHeure(LocalDateTime.now());
         transactionRepository.save(t);
+    }
+    //PDF
+    public ByteArrayInputStream generateRelevePdf(String numeroCompte) {
+        Compte compte = compteRepository.findByNumeroCompte(numeroCompte)
+                .orElseThrow(() -> new RuntimeException("Compte introuvable"));
+        List<Transaction> transactions = getHistorique(compte.getId());
+
+        Document document = new Document();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        try {
+            PdfWriter.getInstance(document, out);
+            document.open();
+
+            // Titre
+            Font fontTitre = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 20);
+            Paragraph titre = new Paragraph("Relevé de Compte", fontTitre);
+            titre.setAlignment(Element.ALIGN_CENTER);
+            document.add(titre);
+            document.add(new Paragraph(" ")); // Espace vide
+
+            // Info Compte
+            document.add(new Paragraph("Client : " + compte.getProprietaire().getNom() + " " + compte.getProprietaire().getPrenom()));
+            document.add(new Paragraph("Numéro de Compte : " + compte.getNumeroCompte()));
+            document.add(new Paragraph("Solde Actuel : " + compte.getSolde() + " FCFA"));
+            document.add(new Paragraph("Date d'édition : " + LocalDate.now()));
+            document.add(new Paragraph(" "));
+
+            // Tableau des Transactions
+            PdfPTable table = new PdfPTable(3); // 3 colonnes
+            table.setWidthPercentage(100);
+            table.addCell("Date");
+            table.addCell("Type");
+            table.addCell("Montant");
+
+            for (Transaction t : transactions) {
+                table.addCell(t.getDateHeure().toString());
+                table.addCell(t.getType());
+                table.addCell(t.getMontant().toString());
+            }
+
+            document.add(table);
+            document.close();
+
+        } catch (DocumentException e) {
+            throw new RuntimeException("Erreur lors de la génération du PDF", e);
+        }
+
+        return new ByteArrayInputStream(out.toByteArray());
     }
 }
